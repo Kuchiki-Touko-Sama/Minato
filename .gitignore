@@ -1,0 +1,31 @@
+# OS & editor
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+.idea/
+*.iml
+
+# Go agent build artifacts & runtime leftovers
+agent/bin/
+*.exe
+*.exe~
+nohup.out
+
+# Generated demo fixtures (regenerate via `python test_fixtures/gen_fixtures.py`)
+test_fixtures/generated/
+
+# Transfer temp files
+*.rkpart
+*.rkmeta
+*.log
+*.tmp
+
+# Flutter / Dart
+client/.dart_tool/
+client/.packages
+client/.flutter-plugins
+client/.flutter-plugins-dependencies
+client/build/
+client/windows/flutter/ephemeral/

@@ -1,0 +1,76 @@
+#!/bin/sh
+### BEGIN INIT INFO
+# Provides:          rk-xferd
+# Required-Start:    $network $local_fs
+# Required-Stop:     $network $local_fs
+# Default-Start:     2 3 4 5
+# Default-Stop:      0 1 6
+# Short-Description: RK3588 lab file transfer and experiment agent
+### END INIT INFO
+
+DAEMON=/usr/local/bin/rk-xferd
+PIDFILE=/var/run/rk-xferd.pid
+LOGFILE=/var/log/rk-xferd.log
+ARGS="--ctrl :9000 --data :9001 --root / --workdir /userdata --telemetry-ms 1500"
+
+start() {
+    if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
+        echo "rk-xferd already running (pid $(cat "$PIDFILE"))"
+        return 0
+    fi
+    echo "Starting rk-xferd..."
+    nohup "$DAEMON" $ARGS >>"$LOGFILE" 2>&1 &
+    echo $! > "$PIDFILE"
+    sleep 1
+    if kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
+        echo "rk-xferd started (pid $(cat "$PIDFILE"))"
+    else
+        echo "rk-xferd failed to start, check $LOGFILE"
+        rm -f "$PIDFILE"
+        return 1
+    fi
+}
+
+stop() {
+    if [ ! -f "$PIDFILE" ]; then
+        echo "rk-xferd not running"
+        return 0
+    fi
+    PID=$(cat "$PIDFILE")
+    echo "Stopping rk-xferd (pid $PID)..."
+    kill "$PID" 2>/dev/null || true
+    i=0
+    while kill -0 "$PID" 2>/dev/null && [ $i -lt 5 ]; do
+        sleep 1
+        i=$((i + 1))
+    done
+    if kill -0 "$PID" 2>/dev/null; then
+        kill -9 "$PID" 2>/dev/null || true
+    fi
+    rm -f "$PIDFILE"
+}
+
+case "$1" in
+    start)
+        start
+        ;;
+    stop)
+        stop
+        ;;
+    restart|reload)
+        stop
+        start
+        ;;
+    status)
+        if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
+            echo "rk-xferd running (pid $(cat "$PIDFILE"))"
+        else
+            echo "rk-xferd stopped"
+            exit 1
+        fi
+        ;;
+    *)
+        echo "Usage: $0 {start|stop|restart|status}"
+        exit 1
+        ;;
+esac

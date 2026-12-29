@@ -1,0 +1,39 @@
+name: rk_lab_ui
+description: "RK3588 教学版双栏快传与实验控制工作台（Mandara Corniche 风格）"
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.14.3
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.1.0
+  crypto: ^3.0.6
+  path: ^1.9.0
+  shared_preferences: ^2.3.5
+  file_selector: ^1.0.3
+  desktop_drop: ^0.8.4
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/images/app_logo.png
+    - assets/images/app_logo.jpg
+  fonts:
+    - family: MapleMono
+      fonts:
+        - asset: assets/fonts/MapleMono-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/MapleMono-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/MapleMono-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/MapleMono-Bold.ttf
+          weight: 700
