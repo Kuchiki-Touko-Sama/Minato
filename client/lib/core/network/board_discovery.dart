@@ -171,6 +171,31 @@ class BoardDiscovery {
     return false;
   }
 
+  /// Excludes RFC 2544 benchmarking/TUN fake-IP range (198.18.0.0/15, e.g. Clash/Mihomo).
+  static bool _isVirtualFakeIp(String ip) {
+    final p = ip.split('.').map(int.tryParse).toList();
+    if (p.length != 4 || p.any((e) => e == null)) return false;
+    return p[0] == 198 && (p[1] == 18 || p[1] == 19);
+  }
+
+  static Future<bool> _isTcpReachable(String host, int port) async {
+    Socket? sock;
+    try {
+      sock = await Socket.connect(
+        host,
+        port,
+        timeout: const Duration(milliseconds: 220),
+      );
+      return true;
+    } catch (_) {
+      return false;
+    } finally {
+      try {
+        sock?.destroy();
+      } catch (_) {}
+    }
+  }
+
   static Future<void> _probeUdp({
     required int discoverPort,
     required List<String> subnets,
@@ -178,6 +203,7 @@ class BoardDiscovery {
     required void Function(DiscoveredBoard) onFound,
   }) async {
     RawDatagramSocket? sock;
+    final candidates = <String, DiscoveredBoard>{};
     try {
       sock = await RawDatagramSocket.bind(InternetAddress.anyIPv4, 0);
       sock.broadcastEnabled = true;
@@ -192,10 +218,14 @@ class BoardDiscovery {
           final map = jsonDecode(utf8.decode(dg.data));
           if (map is! Map<String, dynamic>) return;
           if (map['service'] != 'rk-xferd') return;
+          final advertisedHost = (map['ctrl_host'] ?? '').toString().trim();
+          final host = advertisedHost.isNotEmpty ? advertisedHost : dg.address.address;
+          if (_isVirtualFakeIp(host)) return;
+          final ctrlPort = (map['ctrl_port'] as num?)?.toInt() ?? 9000;
           final rtt = (DateTime.now().millisecondsSinceEpoch - sentAt).clamp(0, 9999);
-          onFound(DiscoveredBoard(
-            host: dg.address.address,
-            ctrlPort: (map['ctrl_port'] as num?)?.toInt() ?? 9000,
+          final b = DiscoveredBoard(
+            host: host,
+            ctrlPort: ctrlPort,
             dataPort: (map['data_port'] as num?)?.toInt() ?? 9001,
             hostname: (map['hostname'] ?? 'rk3588').toString(),
             arch: (map['arch'] ?? 'aarch64').toString(),
@@ -203,7 +233,8 @@ class BoardDiscovery {
             authRequired: map['auth_required'] == true,
             rttMs: rtt,
             via: 'udp',
-          ));
+          );
+          candidates.putIfAbsent(b.key, () => b);
         } catch (_) {}
       });
 
@@ -227,6 +258,14 @@ class BoardDiscovery {
     } finally {
       sock?.close();
     }
+
+    // Confirm TCP reachability so phantom or loopback-only NIC replies never appear.
+    await Future.wait(candidates.values.map((b) async {
+      if (isCancelled?.call() == true) return;
+      if (await _isTcpReachable(b.host, b.ctrlPort)) {
+        onFound(b);
+      }
+    }));
   }
 
   static Future<DiscoveredBoard?> _probeTcp(

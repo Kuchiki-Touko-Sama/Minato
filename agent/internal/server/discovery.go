@@ -38,12 +38,13 @@ func (s *Server) serveDiscovery(ctx context.Context) {
 
 	ctrlPort := parseBoundPort(s.ctrlLn.Addr(), 9000)
 	dataPort := parseBoundPort(s.dataLn.Addr(), 9001)
+	ctrlHost := parseBoundHost(s.ctrlLn.Addr())
 	host, _ := os.Hostname()
 	if s.cfg.Sim && host == "" {
 		host = "elf2-rk3588-sim"
 	}
 
-	reply, _ := json.Marshal(map[string]any{
+	replyMap := map[string]any{
 		"service":       "rk-xferd",
 		"proto_ver":     protocol.ProtoVersion,
 		"agent_ver":     protocol.AgentVersion,
@@ -53,7 +54,11 @@ func (s *Server) serveDiscovery(ctx context.Context) {
 		"data_port":     dataPort,
 		"sim":           s.cfg.Sim,
 		"auth_required": s.cfg.Token != "",
-	})
+	}
+	if ctrlHost != "" {
+		replyMap["ctrl_host"] = ctrlHost
+	}
+	reply, _ := json.Marshal(replyMap)
 
 	buf := make([]byte, 512)
 	for {
@@ -83,4 +88,21 @@ func parseBoundPort(addr net.Addr, fallback int) int {
 		return fallback
 	}
 	return p
+}
+
+// parseBoundHost returns the explicit host IP when bound to a specific non-wildcard
+// address (e.g. "127.0.0.1"), or "" when listening on all interfaces ("0.0.0.0" / "::").
+func parseBoundHost(addr net.Addr) string {
+	if addr == nil {
+		return ""
+	}
+	host, _, err := net.SplitHostPort(addr.String())
+	if err != nil {
+		return ""
+	}
+	ip := net.ParseIP(host)
+	if ip == nil || ip.IsUnspecified() {
+		return ""
+	}
+	return host
 }

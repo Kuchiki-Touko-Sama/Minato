@@ -59,12 +59,13 @@ class TopStatusBar extends StatelessWidget {
   final ValueChanged<String> onCopyToast;
 
   void _showAdvancedConnDialog(BuildContext context) {
+    bool localAuto = autoReconnect;
+    bool localReduce = reduceMotion;
     showDialog<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setState) {
           final t = ctx.mandara;
-          bool localAuto = autoReconnect;
           return MandaraDialogShell(
             maxWidth: 420,
             child: Column(
@@ -128,8 +129,11 @@ class TopStatusBar extends StatelessWidget {
                   dense: true,
                   contentPadding: EdgeInsets.zero,
                   title: Text('减少动态效果（跳过弹性与过渡）', style: t.ui(fontSize: 12.5)),
-                  value: reduceMotion,
-                  onChanged: (_) => onToggleReduceMotion(),
+                  value: localReduce,
+                  onChanged: (v) {
+                    setState(() => localReduce = v);
+                    onToggleReduceMotion();
+                  },
                 ),
                 if (handshake != null) ...[
                   const SizedBox(height: 8),

@@ -40,6 +40,21 @@ void main() {
     await tester.tap(find.text('关闭').last);
     await tester.pump(const Duration(milliseconds: 300));
 
+    // Settings dialog switches update visually right away without closing dialog.
+    await tester.tap(find.byTooltip('连接与偏好设置'));
+    await tester.pump(const Duration(milliseconds: 300));
+    final autoSwitchFinder = find.widgetWithText(SwitchListTile, '断线后自动重连（每 3 秒）');
+    final motionSwitchFinder = find.widgetWithText(SwitchListTile, '减少动态效果（跳过弹性与过渡）');
+    expect(tester.widget<SwitchListTile>(autoSwitchFinder).value, isFalse);
+    expect(tester.widget<SwitchListTile>(motionSwitchFinder).value, isFalse);
+    await tester.tap(autoSwitchFinder);
+    await tester.tap(motionSwitchFinder);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(tester.widget<SwitchListTile>(autoSwitchFinder).value, isTrue);
+    expect(tester.widget<SwitchListTile>(motionSwitchFinder).value, isTrue);
+    await tester.tap(find.text('完成'));
+    await tester.pump(const Duration(milliseconds: 300));
+
     // Dual-pane browser titles
     expect(find.text('PC 本地'), findsOneWidget);
     expect(find.text('目标开发板'), findsOneWidget);
